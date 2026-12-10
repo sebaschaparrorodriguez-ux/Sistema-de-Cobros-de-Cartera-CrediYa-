@@ -1,0 +1,18 @@
+# Carpeta que genera Maven al compilar
+target/
+
+# Archivos de configuracion de los IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivo con la clave de MySQL (cada uno pone la suya)
+db.properties
