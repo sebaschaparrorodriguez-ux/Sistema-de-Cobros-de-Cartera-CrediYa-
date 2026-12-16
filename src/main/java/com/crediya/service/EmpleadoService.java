@@ -4,7 +4,7 @@ import com.crediya.archivo.GestorArchivos;
 import com.crediya.dao.Repositorio;
 import com.crediya.exception.CrediYaException;
 import com.crediya.exception.NoEncontradoException;
-import com.crediya.exception.ValidacionException;
+import com.crediya.exception.DatoInvalidoException;
 import com.crediya.model.Empleado;
 import com.crediya.model.Rol;
 import com.crediya.util.Validador;
@@ -45,14 +45,14 @@ public class EmpleadoService {
         Validador.correo(correo);
         Validador.positivo(salario, "salario");
         if (rol == null) {
-            throw new ValidacionException("Debe escoger un rol");
+            throw new DatoInvalidoException("Debe escoger un rol");
         }
 
         // 2. Revisamos con un Stream si ya hay un empleado con ese documento
         boolean existe = repositorio.listar().stream()
                 .anyMatch(e -> e.getDocumento().equals(documento));
         if (existe) {
-            throw new ValidacionException("Ya existe un empleado con el documento " + documento);
+            throw new DatoInvalidoException("Ya existe un empleado con el documento " + documento);
         }
 
         // 3. Guardamos en la base de datos

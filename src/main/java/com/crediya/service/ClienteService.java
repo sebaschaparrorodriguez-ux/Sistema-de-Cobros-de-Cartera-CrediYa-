@@ -4,7 +4,7 @@ import com.crediya.archivo.GestorArchivos;
 import com.crediya.dao.Repositorio;
 import com.crediya.exception.CrediYaException;
 import com.crediya.exception.NoEncontradoException;
-import com.crediya.exception.ValidacionException;
+import com.crediya.exception.DatoInvalidoException;
 import com.crediya.model.Cliente;
 import com.crediya.util.Validador;
 
@@ -42,7 +42,7 @@ public class ClienteService {
         boolean existe = repositorio.listar().stream()
                 .anyMatch(c -> c.getDocumento().equals(documento));
         if (existe) {
-            throw new ValidacionException("Ya existe un cliente con el documento " + documento);
+            throw new DatoInvalidoException("Ya existe un cliente con el documento " + documento);
         }
 
         // Guardamos en la BD y en el archivo
