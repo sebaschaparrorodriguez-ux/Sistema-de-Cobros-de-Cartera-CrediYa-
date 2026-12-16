@@ -40,6 +40,8 @@ CrediYa
 ├── db.properties.example        -> plantilla con los datos de conexión a MySQL
 ├── sql/
 │   └── crediya_db.sql           -> script de la base de datos (con datos de prueba)
+├── docs/
+│   └── diagrama-uml.md          -> diagrama UML de las clases principales
 ├── datos/                       -> archivos .txt que genera el programa
 │   ├── empleados.txt
 │   ├── clientes.txt
@@ -203,7 +205,7 @@ id;nombre;documento;correo;telefono
 
 ## 📊 Diagrama UML
 
-Diagrama de las clases principales (GitHub lo dibuja automáticamente):
+Diagrama de las clases principales (GitHub lo dibuja automáticamente). También está aparte en [`docs/diagrama-uml.md`](docs/diagrama-uml.md).
 
 ```mermaid
 classDiagram
@@ -421,6 +423,7 @@ Numero de cuotas (meses): 12
   Monto prestado : $1.000.000,00
   Total a pagar  : $1.240.000,00
   Cuota mensual  : $103.333,33 (x12)
+  Fecha final    : 2027-12-16
 ```
 
 **Registrar un abono**
