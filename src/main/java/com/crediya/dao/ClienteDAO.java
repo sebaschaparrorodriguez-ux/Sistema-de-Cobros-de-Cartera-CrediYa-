@@ -15,9 +15,24 @@ import java.util.Optional;
 
 /**
  * DAO de clientes: consultas SQL de la tabla clientes.
+ *
+ * POR QUE EXISTE:
+ *   Separa el SQL de la logica. ClienteService solo le pide datos a este DAO.
+ *
+ * COMO FUNCIONA:
+ *   Igual que los demas DAO: conexion por ConexionBD (Singleton),
+ *   PreparedStatement con "?" para evitar inyeccion SQL y try-with-resources
+ *   para cerrar los recursos automaticamente.
  */
 public class ClienteDAO implements Repositorio<Cliente> {
 
+    /**
+     * Inserta un cliente en la tabla clientes y le asigna el id generado.
+     *
+     * @param c cliente a guardar
+     * @return id asignado por MySQL
+     * @throws CrediYaException si falla el INSERT
+     */
     @Override
     public int guardar(Cliente c) throws CrediYaException {
         String sql = "INSERT INTO clientes (nombre, documento, correo, telefono) VALUES (?, ?, ?, ?)";
@@ -25,13 +40,14 @@ public class ClienteDAO implements Repositorio<Cliente> {
         try (Connection con = ConexionBD.getInstancia().getConexion();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
+            // Reemplazamos cada ? con el dato del cliente (en el mismo orden del INSERT)
             ps.setString(1, c.getNombre());
             ps.setString(2, c.getDocumento());
             ps.setString(3, c.getCorreo());
             ps.setString(4, c.getTelefono());
             ps.executeUpdate();
 
-            // Recuperamos el id generado por MySQL
+            // Recuperamos el id que MySQL genero con AUTO_INCREMENT
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) {
                     int id = rs.getInt(1);
@@ -45,6 +61,12 @@ public class ClienteDAO implements Repositorio<Cliente> {
         }
     }
 
+    /**
+     * Trae todos los clientes ordenados por id.
+     *
+     * @return lista de clientes
+     * @throws CrediYaException si falla la consulta
+     */
     @Override
     public List<Cliente> listar() throws CrediYaException {
         String sql = "SELECT * FROM clientes ORDER BY id";
@@ -54,6 +76,7 @@ public class ClienteDAO implements Repositorio<Cliente> {
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
+            // Cada fila del resultado se convierte en un objeto Cliente
             while (rs.next()) {
                 lista.add(convertir(rs));
             }
@@ -63,6 +86,13 @@ public class ClienteDAO implements Repositorio<Cliente> {
         return lista;
     }
 
+    /**
+     * Busca un cliente por su id.
+     *
+     * @param id id del cliente
+     * @return Optional con el cliente, o vacio si no existe
+     * @throws CrediYaException si falla la consulta
+     */
     @Override
     public Optional<Cliente> buscarPorId(int id) throws CrediYaException {
         String sql = "SELECT * FROM clientes WHERE id = ?";
@@ -82,7 +112,10 @@ public class ClienteDAO implements Repositorio<Cliente> {
         return Optional.empty();
     }
 
-    // Convierte una fila de la tabla en un objeto Cliente
+    /**
+     * Convierte la fila actual del ResultSet en un objeto Cliente.
+     * Se reutiliza en listar() y buscarPorId() para no repetir codigo.
+     */
     private Cliente convertir(ResultSet rs) throws SQLException {
         return new Cliente(
                 rs.getInt("id"),

@@ -7,6 +7,13 @@ import com.crediya.service.EmpleadoService;
 
 /**
  * Menu del modulo de empleados: registrar, listar y buscar.
+ *
+ * POR QUE EXISTE:
+ *   Es la pantalla del modulo de empleados que pide el enunciado.
+ *
+ * COMO FUNCIONA:
+ *   Solo pide los datos por consola y muestra resultados. Las validaciones y
+ *   el guardado los hace EmpleadoService (el menu no tiene logica de negocio).
  */
 public class MenuEmpleados extends MenuBase {
 
@@ -27,6 +34,7 @@ public class MenuEmpleados extends MenuBase {
         return new String[]{"Registrar empleado", "Listar empleados", "Buscar empleado por ID"};
     }
 
+    /** Llama al metodo que corresponde a cada opcion. */
     @Override
     protected void ejecutarOpcion(int opcion) throws CrediYaException {
         switch (opcion) {
@@ -36,7 +44,10 @@ public class MenuEmpleados extends MenuBase {
         }
     }
 
-    // Pide los datos del empleado y lo registra
+    /**
+     * Pide los datos del empleado y lo registra.
+     * Si algun dato esta mal, el servicio lanza la excepcion y MenuBase muestra el error.
+     */
     private void registrar() throws CrediYaException {
         String nombre = consola.leerTexto("Nombre: ");
         String documento = consola.leerTexto("Documento: ");
@@ -48,7 +59,14 @@ public class MenuEmpleados extends MenuBase {
         consola.exito("Empleado registrado con ID " + empleado.getId());
     }
 
-    // Muestra los roles del enum y deja escoger uno
+    /**
+     * Muestra los roles del enum y deja escoger uno por numero.
+     *
+     * Por que por numero: si el usuario escribiera el rol a mano podria
+     * equivocarse; asi solo puede escoger uno de los que existen.
+     * Como funciona: Rol.values() devuelve los valores del enum en orden; se
+     * repite la pregunta hasta que escoja un numero valido.
+     */
     private Rol leerRol() {
         Rol[] roles = Rol.values();
         System.out.println("Roles disponibles:");
@@ -64,6 +82,7 @@ public class MenuEmpleados extends MenuBase {
         }
     }
 
+    /** Pide un id y muestra el empleado (o el error si no existe). */
     private void buscar() throws CrediYaException {
         int id = consola.leerEntero("ID del empleado: ");
         System.out.println(empleadoService.buscar(id));

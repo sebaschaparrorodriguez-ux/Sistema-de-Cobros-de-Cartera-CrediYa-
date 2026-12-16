@@ -9,7 +9,14 @@ import com.crediya.service.PrestamoService;
 import java.util.List;
 
 /**
- * Menu del modulo de pagos: registrar abonos y ver historial.
+ * Menu del modulo de pagos: registrar abonos y ver el historial.
+ *
+ * POR QUE EXISTE:
+ *   Es la pantalla del modulo de pagos que pide el enunciado.
+ *
+ * COMO FUNCIONA:
+ *   Pide los datos y muestra resultados. Las reglas del abono (validaciones,
+ *   nuevo saldo y nuevo estado) estan en PagoService.
  */
 public class MenuPagos extends MenuBase {
 
@@ -32,6 +39,7 @@ public class MenuPagos extends MenuBase {
         return new String[]{"Registrar abono", "Historial de pagos de un prestamo", "Listar todos los pagos"};
     }
 
+    /** Llama al metodo que corresponde a cada opcion. */
     @Override
     protected void ejecutarOpcion(int opcion) throws CrediYaException {
         switch (opcion) {
@@ -41,7 +49,16 @@ public class MenuPagos extends MenuBase {
         }
     }
 
-    // Muestra el saldo actual, pide el abono y muestra como queda
+    /**
+     * Registra un abono mostrando antes y despues el saldo del prestamo.
+     *
+     * Como funciona:
+     *   1. Busca el prestamo y muestra cuanto debe y el valor de la cuota.
+     *      Por que: para que quien registra el pago sepa cuanto cobrar.
+     *   2. Pide el valor del abono y lo registra.
+     *   3. Vuelve a consultar el prestamo para mostrar el saldo y el estado
+     *      actualizados (pueden haber cambiado a Activo, Mora o Pagado).
+     */
     private void registrarAbono() throws CrediYaException {
         int prestamoId = consola.leerEntero("ID del prestamo: ");
         Prestamo antes = prestamoService.buscar(prestamoId);
@@ -51,19 +68,20 @@ public class MenuPagos extends MenuBase {
         double monto = consola.leerDecimal("Valor del abono: ");
         Pago pago = pagoService.registrarAbono(prestamoId, monto);
 
-        // Volvemos a consultar el prestamo para mostrar el saldo actualizado
         Prestamo despues = prestamoService.buscar(prestamoId);
         consola.exito("Pago #" + pago.getId() + " registrado.");
         System.out.printf("  Nuevo saldo: $%,.2f | Estado: %s%n", despues.getSaldoPendiente(), despues.getEstado());
     }
 
-    // Muestra todos los pagos de un prestamo y cuanto se ha pagado
+    /**
+     * Muestra los pagos de un prestamo y cuanto se ha abonado en total.
+     * La suma se hace con un Stream: mapToDouble saca el monto de cada pago y sum() los suma.
+     */
     private void historial() throws CrediYaException {
         int prestamoId = consola.leerEntero("ID del prestamo: ");
         List<Pago> pagos = pagoService.historialPorPrestamo(prestamoId);
         imprimirLista(pagos, "Este prestamo no tiene pagos.");
 
-        // Sumamos los pagos con un Stream
         double total = pagos.stream().mapToDouble(Pago::getMonto).sum();
         System.out.printf("Total abonado: $%,.2f%n", total);
     }

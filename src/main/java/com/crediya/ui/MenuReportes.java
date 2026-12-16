@@ -15,8 +15,15 @@ import java.util.Map;
 
 /**
  * Menu del modulo de reportes.
- * Los calculos estan en ReporteService (con lambdas y streams),
- * este menu solo los muestra.
+ *
+ * POR QUE EXISTE:
+ *   Es la pantalla para consultar la informacion de la cartera (prestamos
+ *   activos, vencidos, en mora, clientes morosos, resumen...) y para
+ *   generar o revisar los archivos .txt.
+ *
+ * COMO FUNCIONA:
+ *   Los calculos estan en ReporteService (con lambdas y streams); este menu
+ *   solo los pide y les da formato para mostrarlos.
  */
 public class MenuReportes extends MenuBase {
 
@@ -27,6 +34,10 @@ public class MenuReportes extends MenuBase {
     private final PagoService pagoService;
     private final GestorArchivos archivos;
 
+    /**
+     * Recibe varios servicios porque ademas de los reportes, este menu puede
+     * exportar los cuatro archivos .txt y mostrar nombres de empleados.
+     */
     public MenuReportes(Consola consola, ReporteService reporteService, EmpleadoService empleadoService,
                         ClienteService clienteService, PrestamoService prestamoService,
                         PagoService pagoService, GestorArchivos archivos) {
@@ -60,6 +71,7 @@ public class MenuReportes extends MenuBase {
         };
     }
 
+    /** Llama al reporte que corresponde a cada opcion. */
     @Override
     protected void ejecutarOpcion(int opcion) throws CrediYaException {
         switch (opcion) {
@@ -76,7 +88,13 @@ public class MenuReportes extends MenuBase {
         }
     }
 
-    // Imprime prestamos con todos sus datos (saldo, estado, etc.)
+    /**
+     * Imprime prestamos con sus datos completos (saldo, estado, etc.).
+     *
+     * Por que no se usa imprimirLista(): esa usa toString(), que solo muestra
+     * lo basico del ejemplo de la actividad. En los reportes se necesita ver
+     * el saldo y el estado, asi que se usa toStringDetallado().
+     */
     private void imprimirPrestamos(List<Prestamo> prestamos, String mensajeVacio) {
         if (prestamos.isEmpty()) {
             System.out.println(mensajeVacio);
@@ -86,7 +104,13 @@ public class MenuReportes extends MenuBase {
         System.out.println("Total: " + prestamos.size());
     }
 
-    // Muestra los clientes morosos con lo que deben en total
+    /**
+     * Muestra los clientes morosos y lo que debe cada uno.
+     *
+     * Como funciona: pide la lista de morosos y el mapa de deudas por cliente,
+     * y con forEach + lambda imprime cada cliente con su deuda
+     * (getOrDefault devuelve 0 si el cliente no esta en el mapa).
+     */
     private void clientesMorosos() throws CrediYaException {
         List<Cliente> morosos = reporteService.clientesMorosos();
         Map<Integer, Double> deudas = reporteService.deudaPorCliente();
@@ -95,13 +119,12 @@ public class MenuReportes extends MenuBase {
             System.out.println("No hay clientes morosos. ¡Todos estan al dia!");
             return;
         }
-        // forEach con lambda para imprimir cada moroso con su deuda
         morosos.forEach(c -> System.out.printf("%s%n   -> Deuda total: $%,.2f%n",
                 c, deudas.getOrDefault(c.getId(), 0.0)));
         System.out.println("Total morosos: " + morosos.size());
     }
 
-    // Numeros generales de la empresa
+    /** Muestra los numeros generales de la empresa en un solo lugar. */
     private void resumen() throws CrediYaException {
         System.out.printf("Total prestado          : $%,.2f%n", reporteService.totalPrestado());
         System.out.printf("Cartera pendiente       : $%,.2f%n", reporteService.carteraPendiente());
@@ -112,15 +135,21 @@ public class MenuReportes extends MenuBase {
         System.out.println("Clientes morosos        : " + reporteService.clientesMorosos().size());
     }
 
-    // Cuantos prestamos ha dado cada empleado
+    /**
+     * Muestra cuantos prestamos ha dado cada empleado.
+     * Se recorren los empleados (y no el mapa) para mostrar tambien los que tienen 0.
+     */
     private void prestamosPorEmpleado() throws CrediYaException {
         Map<Integer, Long> conteo = reporteService.prestamosPorEmpleado();
-        // Recorremos todos los empleados para mostrar tambien los que tienen 0
         empleadoService.listar().forEach(e -> System.out.println(
                 e.getNombre() + " (" + e.getRol() + "): " + conteo.getOrDefault(e.getId(), 0L) + " prestamo(s)"));
     }
 
-    // Vuelve a escribir los 4 archivos con lo que hay en la base de datos
+    /**
+     * Vuelve a escribir los 4 archivos con lo que hay en la base de datos.
+     * Por que existe: por si alguien borra un .txt o cambia datos desde Workbench,
+     * asi se pueden regenerar en cualquier momento.
+     */
     private void exportarTodo() throws CrediYaException {
         empleadoService.exportarArchivo();
         clienteService.exportarArchivo();
@@ -129,7 +158,11 @@ public class MenuReportes extends MenuBase {
         consola.exito("Archivos generados en la carpeta 'datos': empleados.txt, clientes.txt, prestamos.txt y pagos.txt");
     }
 
-    // Lee y muestra el contenido de uno de los archivos
+    /**
+     * Lee y muestra el contenido de uno de los archivos .txt.
+     * Por que existe: para comprobar desde el programa que la persistencia en
+     * archivos funciona (lectura de archivos con GestorArchivos.leer()).
+     */
     private void verArchivo() throws CrediYaException {
         String[] nombres = {"empleados.txt", "clientes.txt", "prestamos.txt", "pagos.txt"};
         for (int i = 0; i < nombres.length; i++) {

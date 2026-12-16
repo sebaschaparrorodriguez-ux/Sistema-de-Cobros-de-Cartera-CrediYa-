@@ -15,28 +15,50 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * DAO de empleados: aqui estan todas las consultas SQL de la tabla empleados.
- * Usamos PreparedStatement con "?" para evitar inyeccion SQL.
+ * DAO de empleados: aqui estan las consultas SQL de la tabla empleados.
+ *
+ * POR QUE EXISTE:
+ *   Separa el SQL del resto del programa. El servicio de empleados no escribe
+ *   ni una linea de SQL, solo le pide a este DAO que guarde, liste o busque.
+ *
+ * COMO FUNCIONA:
+ *   - Pide la conexion a ConexionBD (Singleton).
+ *   - Usa PreparedStatement con "?" en vez de pegar los datos en el texto
+ *     del SQL. Por que: evita la INYECCION SQL (si alguien escribe comillas
+ *     o codigo SQL en el nombre, se guarda como texto y no se ejecuta).
+ *   - Usa try-with-resources para que la conexion, el statement y el
+ *     ResultSet se cierren solos al terminar, aunque haya un error.
  */
 public class EmpleadoDAO implements Repositorio<Empleado> {
 
+    /**
+     * Inserta un empleado en la tabla empleados.
+     *
+     * Como funciona:
+     *   1. Prepara el INSERT con un ? por cada columna.
+     *   2. Reemplaza cada ? con el dato del empleado.
+     *   3. Ejecuta el INSERT.
+     *   4. Pide a MySQL el id que genero (AUTO_INCREMENT) y se lo pone al objeto.
+     *
+     * @param e empleado a guardar
+     * @return id asignado por MySQL
+     * @throws CrediYaException si falla el INSERT (por ejemplo documento repetido)
+     */
     @Override
     public int guardar(Empleado e) throws CrediYaException {
         String sql = "INSERT INTO empleados (nombre, documento, rol, correo, salario) VALUES (?, ?, ?, ?, ?)";
 
-        // try-with-resources: la conexion y el statement se cierran solos al terminar
+        // RETURN_GENERATED_KEYS: le pedimos a MySQL que nos devuelva el id generado
         try (Connection con = ConexionBD.getInstancia().getConexion();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-            // Reemplazamos cada ? con su valor
             ps.setString(1, e.getNombre());
             ps.setString(2, e.getDocumento());
-            ps.setString(3, e.getRol().name());
+            ps.setString(3, e.getRol().name()); // el enum se guarda como texto
             ps.setString(4, e.getCorreo());
             ps.setDouble(5, e.getSalario());
             ps.executeUpdate();
 
-            // Pedimos el id que MySQL genero con AUTO_INCREMENT
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) {
                     int id = rs.getInt(1);
@@ -50,6 +72,12 @@ public class EmpleadoDAO implements Repositorio<Empleado> {
         }
     }
 
+    /**
+     * Trae todos los empleados ordenados por id.
+     *
+     * @return lista de empleados
+     * @throws CrediYaException si falla la consulta
+     */
     @Override
     public List<Empleado> listar() throws CrediYaException {
         String sql = "SELECT * FROM empleados ORDER BY id";
@@ -59,7 +87,7 @@ public class EmpleadoDAO implements Repositorio<Empleado> {
              PreparedStatement ps = con.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
 
-            // Recorremos fila por fila y convertimos cada una en un objeto Empleado
+            // rs.next() avanza a la siguiente fila; devuelve false cuando ya no hay mas
             while (rs.next()) {
                 lista.add(convertir(rs));
             }
@@ -69,6 +97,13 @@ public class EmpleadoDAO implements Repositorio<Empleado> {
         return lista;
     }
 
+    /**
+     * Busca un empleado por su id.
+     *
+     * @param id id del empleado
+     * @return Optional con el empleado, o vacio si no existe
+     * @throws CrediYaException si falla la consulta
+     */
     @Override
     public Optional<Empleado> buscarPorId(int id) throws CrediYaException {
         String sql = "SELECT * FROM empleados WHERE id = ?";
@@ -88,7 +123,16 @@ public class EmpleadoDAO implements Repositorio<Empleado> {
         return Optional.empty(); // no se encontro
     }
 
-    // Convierte una fila del ResultSet en un objeto Empleado
+    /**
+     * Convierte la fila actual del ResultSet en un objeto Empleado.
+     *
+     * Por que existe: listar() y buscarPorId() hacen la misma conversion,
+     * asi que se escribe una sola vez aqui.
+     *
+     * Como funciona: lee cada columna por su nombre. El rol se pasa a
+     * mayusculas antes de convertirlo al enum por si en la BD quedo escrito
+     * en minusculas (si no, Rol.valueOf fallaria).
+     */
     private Empleado convertir(ResultSet rs) throws SQLException {
         return new Empleado(
                 rs.getInt("id"),
