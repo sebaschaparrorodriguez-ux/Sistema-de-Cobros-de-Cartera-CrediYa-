@@ -1,0 +1,5 @@
+id;nombre;documento;correo;telefono
+1;Pedro Perez;1001001001;pedro.perez@gmail.com;3001234567
+2;Maria Lopez;1002002002;maria.lopez@gmail.com;3109876543
+3;Jorge Diaz;1003003003;jorge.diaz@gmail.com;3205554433
+4;Luisa Fernandez;1004004004;luisa.fernandez@gmail.com;3157778899

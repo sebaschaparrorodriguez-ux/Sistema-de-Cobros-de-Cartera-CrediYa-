@@ -1,0 +1,5 @@
+id;nombre;documento;rol;correo;salario
+1;Laura Gomez;1010101010;ASESOR;laura.gomez@crediya.com;2500000.0
+2;Carlos Ruiz;2020202020;COBRADOR;carlos.ruiz@crediya.com;2200000.0
+3;Ana Torres;3030303030;ADMINISTRADOR;ana.torres@crediya.com;4000000.0
+4;Sofia Ramirez;4040404040;ASESOR;sofia.ramirez@crediya.com;2300000.0
