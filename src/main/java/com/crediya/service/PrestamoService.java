@@ -91,6 +91,10 @@ public class PrestamoService {
         if (prestamo.getEstado() == nuevoEstado) {
             throw new ValidacionException("El prestamo ya esta en estado " + nuevoEstado);
         }
+        // Un prestamo que ya no debe nada no puede volver a quedar pendiente
+        if (nuevoEstado == EstadoPrestamo.PENDIENTE && prestamo.getSaldoPendiente() <= 0) {
+            throw new ValidacionException("El prestamo no tiene saldo pendiente, no puede volver a PENDIENTE");
+        }
         prestamoDAO.actualizarEstado(prestamoId, nuevoEstado);
         exportarArchivo();
     }

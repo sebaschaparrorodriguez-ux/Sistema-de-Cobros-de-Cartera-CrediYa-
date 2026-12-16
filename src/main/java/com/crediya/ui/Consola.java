@@ -14,6 +14,11 @@ public class Consola {
     // Lee un texto
     public String leerTexto(String mensaje) {
         System.out.print(mensaje);
+        // Si ya no hay entrada (por ejemplo se cerro la consola), terminamos el programa
+        if (!scanner.hasNextLine()) {
+            System.out.println("\nNo hay mas entrada. Saliendo...");
+            System.exit(0);
+        }
         return scanner.nextLine().trim();
     }
 

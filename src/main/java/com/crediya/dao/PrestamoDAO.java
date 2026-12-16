@@ -115,7 +115,7 @@ public class PrestamoDAO implements Repositorio<Prestamo> {
                 rs.getDouble("interes"),
                 rs.getInt("cuotas"),
                 rs.getDate("fecha_inicio").toLocalDate(), // java.sql.Date -> LocalDate
-                EstadoPrestamo.valueOf(rs.getString("estado")),
+                EstadoPrestamo.valueOf(rs.getString("estado").trim().toUpperCase()),
                 rs.getDouble("saldo_pendiente")
         );
     }

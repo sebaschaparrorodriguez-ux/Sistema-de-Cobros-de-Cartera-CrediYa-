@@ -64,6 +64,9 @@ public abstract class MenuBase {
                 ejecutarOpcion(opcion);
             } catch (CrediYaException e) {
                 consola.error(e.getMessage());
+            } catch (RuntimeException e) {
+                // Por si pasa un error que no esperabamos, mostramos el mensaje y seguimos
+                consola.error("Ocurrio un error inesperado: " + e.getMessage());
             }
             if (pausarDespues()) {
                 consola.pausa();

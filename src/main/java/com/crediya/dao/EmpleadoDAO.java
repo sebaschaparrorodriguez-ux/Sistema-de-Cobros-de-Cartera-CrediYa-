@@ -94,7 +94,7 @@ public class EmpleadoDAO implements Repositorio<Empleado> {
                 rs.getInt("id"),
                 rs.getString("nombre"),
                 rs.getString("documento"),
-                Rol.valueOf(rs.getString("rol")),
+                Rol.valueOf(rs.getString("rol").trim().toUpperCase()),
                 rs.getString("correo"),
                 rs.getDouble("salario")
         );
