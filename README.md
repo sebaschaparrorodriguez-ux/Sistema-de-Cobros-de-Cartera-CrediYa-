@@ -18,6 +18,7 @@ Antes la empresa llevaba los préstamos en hojas de cálculo. Este programa le p
 8. [Diagrama UML](#-diagrama-uml)
 9. [POO, SOLID y patrones aplicados](#-poo-solid-y-patrones-aplicados)
 10. [Ejemplos de uso](#-ejemplos-de-uso)
+11. [Actividad 2: Gestión de préstamos e intereses](#-actividad-2-gestión-de-préstamos-e-intereses)
 
 ---
 
@@ -49,12 +50,12 @@ CrediYa
 │   └── pagos.txt
 └── src/main/java/com/crediya/
     ├── App.java                 -> clase principal (main)
-    ├── model/                   -> clases del negocio (Persona, Empleado, Cliente, Prestamo, Pago, enums)
+    ├── model/                   -> clases del negocio (Persona, Empleado, Cliente, Prestamo, Pago, Rol)
     ├── calculo/                 -> cálculo de intereses (patrón Strategy)
     ├── db/                      -> conexión a MySQL (patrón Singleton)
     ├── dao/                     -> consultas SQL de cada tabla (patrón DAO)
     ├── archivo/                 -> lectura y escritura de los .txt
-    ├── service/                 -> lógica del negocio y reportes (lambdas y streams)
+    ├── service/                 -> lógica del negocio, GestorPrestamos y reportes (lambdas y streams)
     ├── exception/               -> excepciones propias del sistema
     ├── util/                    -> validaciones
     └── ui/                      -> menús de consola (patrón Template Method)
@@ -103,34 +104,42 @@ También se puede abrir el proyecto en NetBeans, IntelliJ o VS Code como proyect
 |---|---|
 | **Empleados** | Registrar, listar y buscar empleados (id, nombre, documento, rol, correo, salario). |
 | **Clientes** | Registrar y listar clientes (id, nombre, documento, correo, teléfono) y consultar sus préstamos. |
-| **Préstamos** | Crear préstamos asociando un cliente y un empleado. Calcula solo el total con interés y la cuota mensual. Permite cambiar el estado (PENDIENTE / PAGADO). |
-| **Pagos** | Registrar abonos, actualizar el saldo pendiente y ver el historial de pagos. |
-| **Reportes** | Préstamos activos, vencidos, pagados, clientes morosos, resumen de cartera, préstamos por empleado, top de deudas y exportar/ver los archivos .txt. Todo con **lambdas y Stream API**. |
+| **Préstamos** | Registrar préstamos asociando un cliente y un empleado. Calcula solo el total con interés y la cuota mensual. Listar con el total calculado, buscar por estado (Activo / Pagado / Mora), ver detalle y cambiar el estado. |
+| **Pagos** | Registrar abonos, actualizar el saldo pendiente y el estado, y ver el historial de pagos. |
+| **Reportes** | Préstamos activos, vencidos, pagados, en mora, clientes morosos, resumen de cartera, préstamos por empleado, top de deudas y exportar/ver los archivos .txt. Todo con **lambdas y Stream API**. |
 
 ---
 
 ## 📐 Reglas de negocio
 
-**Interés:** se usa **interés simple mensual**. El campo `interes` es el porcentaje que se cobra cada mes.
+**Interés:** se usa **interés simple mensual**. El campo `interesMensual` es el porcentaje que se cobra cada mes y `plazoMeses` el número de meses.
 
 ```
-intereses     = monto × (interes / 100) × cuotas
-total a pagar = monto + intereses
-cuota mensual = total a pagar / cuotas
+total a pagar = monto + (monto × interesMensual / 100 × plazoMeses)
+cuota mensual = total a pagar / plazoMeses
 ```
 
-Ejemplo: $1.000.000 al 2% mensual en 12 cuotas → intereses $240.000 → total **$1.240.000** → cuota **$103.333,33**.
+Ejemplo: $500.000 al 2,5% mensual a 6 meses → intereses $75.000 → total **$575.000** → cuota **$95.833,33**.
+
+**Estados del préstamo:**
+
+| Estado | Cuándo |
+|---|---|
+| `Activo` | El cliente va al día con sus cuotas. Es el estado con el que se crea el préstamo. |
+| `Mora` | El cliente ha pagado menos de lo que debería según las cuotas que ya pasaron. Ej: si el préstamo empezó hace 4 meses ya debería llevar 4 cuotas pagadas. |
+| `Pagado` | El saldo pendiente llegó a 0. |
+
+Al iniciar el programa se revisan todos los préstamos y se pasan a `Mora` o `Activo` según corresponda.
 
 **Pagos:**
-- Solo se puede abonar a préstamos en estado PENDIENTE.
+- Se puede abonar a préstamos en estado `Activo` o `Mora`, pero no a uno `Pagado`.
 - El abono no puede ser mayor al saldo pendiente.
-- Cuando el saldo llega a 0, el préstamo pasa a **PAGADO** automáticamente.
+- Después del abono el estado se actualiza solo: `Pagado` si el saldo llega a 0, `Mora` si sigue atrasado o `Activo` si se puso al día.
 - El pago y la actualización del saldo se hacen en una **transacción**: si algo falla, no se guarda nada.
 
-**Préstamo vencido:** ya pasó la fecha final (fecha de inicio + número de cuotas en meses) y sigue PENDIENTE.
+**Préstamo vencido:** ya pasó la fecha final (fecha de inicio + plazo en meses) y no está pagado.
 
-**Cliente moroso:** tiene al menos un préstamo en el que lleva pagado menos de lo que debería según las cuotas que ya pasaron.
-Ejemplo: si el préstamo empezó hace 4 meses, ya debería haber pagado 4 cuotas; si pagó menos, está en mora.
+**Cliente moroso:** tiene al menos un préstamo en estado `Mora`.
 
 **Validaciones:** el documento no se puede repetir, el documento y el teléfono solo aceptan números, el correo debe tener formato válido y los montos deben ser mayores que cero.
 
@@ -143,8 +152,9 @@ Se partió del script guía del enunciado y se le hicieron estos **ajustes**:
 1. Se agregó la columna `saldo_pendiente` en `prestamos`, para saber cuánto falta por pagar sin tener que sumar todos los pagos cada vez.
 2. `documento` es `UNIQUE` en `empleados` y `clientes` para no registrar dos veces a la misma persona.
 3. Los campos obligatorios quedaron como `NOT NULL`.
-4. El `estado` del préstamo tiene por defecto `'PENDIENTE'`.
+4. El `estado` del préstamo tiene por defecto `'Activo'`.
 5. Se agregaron datos de prueba (3 empleados, 3 clientes, 3 préstamos y 3 pagos).
+6. **Actividad 2:** siguiendo el script base de la actividad, en `prestamos` las columnas quedaron como `interes_mensual` y `plazo_meses`, y el estado puede ser `'Activo'`, `'Pagado'` o `'Mora'`. Se dejaron `empleado_id`, `fecha_inicio` y `saldo_pendiente` porque los necesita el módulo de pagos.
 
 ```mermaid
 erDiagram
@@ -172,8 +182,8 @@ erDiagram
         int cliente_id FK
         int empleado_id FK
         decimal monto
-        decimal interes
-        int cuotas
+        decimal interes_mensual
+        int plazo_meses
         date fecha_inicio
         varchar estado
         decimal saldo_pendiente
@@ -237,26 +247,33 @@ classDiagram
         COBRADOR
         ADMINISTRADOR
     }
-    class EstadoPrestamo {
-        <<enumeration>>
-        PENDIENTE
-        PAGADO
-    }
     class Prestamo {
+        +String ACTIVO$
+        +String PAGADO$
+        +String MORA$
         -int id
         -int clienteId
-        -int empleadoId
         -double monto
-        -double interes
-        -int cuotas
+        -double interesMensual
+        -int plazoMeses
+        -String estado
+        -int empleadoId
         -LocalDate fechaInicio
-        -EstadoPrestamo estado
         -double saldoPendiente
-        +getMontoTotal() double
+        +calcularTotalAPagar() double
         +getValorCuota() double
         +estaVencido(LocalDate) boolean
         +estaEnMora(LocalDate) boolean
+        +toString() String
     }
+    class GestorPrestamos {
+        -List~Prestamo~ prestamos
+        +registrarPrestamo(Prestamo)
+        +listarPrestamos()
+        +buscarPorEstado(String) List~Prestamo~
+    }
+    class DatoInvalidoException
+    class CrediYaException
     class Pago {
         -int id
         -int prestamoId
@@ -265,8 +282,8 @@ classDiagram
     }
     class CalculoInteres {
         <<interface>>
-        +calcularMontoTotal(monto, interes, cuotas) double
-        +calcularCuota(monto, interes, cuotas) double
+        +calcularMontoTotal(monto, interesMensual, plazoMeses) double
+        +calcularCuota(monto, interesMensual, plazoMeses) double
     }
     class InteresSimple
 
@@ -279,10 +296,11 @@ classDiagram
     class EmpleadoDAO
     class ClienteDAO
     class PrestamoDAO {
-        +actualizarEstado(int, EstadoPrestamo)
+        +guardarPrestamoEnBD(Prestamo) int
+        +actualizarEstado(int, String)
     }
     class PagoDAO {
-        +registrarAbono(Pago, double, EstadoPrestamo) int
+        +registrarAbono(Pago, double, String) int
     }
     class ConexionBD {
         <<singleton>>
@@ -318,8 +336,10 @@ classDiagram
     Persona <|-- Empleado
     Persona <|-- Cliente
     Empleado --> Rol
-    Prestamo --> EstadoPrestamo
     Prestamo --> CalculoInteres
+    GestorPrestamos o-- Prestamo
+    GestorPrestamos ..> DatoInvalidoException
+    CrediYaException <|-- DatoInvalidoException
     CalculoInteres <|.. InteresSimple
     Cliente "1" -- "*" Prestamo
     Empleado "1" -- "*" Prestamo
@@ -337,6 +357,7 @@ classDiagram
     EmpleadoService --> Repositorio
     ClienteService --> Repositorio
     PrestamoService --> PrestamoDAO
+    PrestamoService --> GestorPrestamos
     PrestamoService --> ClienteService
     PrestamoService --> EmpleadoService
     PagoService --> PagoDAO
@@ -384,7 +405,7 @@ classDiagram
 
 ### Manejo de excepciones
 - `CrediYaException`: excepción base del sistema.
-- `ValidacionException`: datos mal escritos (correo inválido, documento repetido, monto negativo...).
+- `DatoInvalidoException`: datos mal escritos (monto o plazo en 0 o negativo, correo inválido, documento repetido, estado que no existe...).
 - `NoEncontradoException`: cuando se busca un id que no existe.
 - Los errores de SQL y de archivos se envuelven en `CrediYaException` con un mensaje claro. El menú los atrapa y los muestra sin cerrar el programa.
 - Se usa `try-with-resources` para cerrar conexiones, consultas y archivos automáticamente.
@@ -412,27 +433,26 @@ classDiagram
 Escoja una opcion:
 ```
 
-**Crear un préstamo**
+**Registrar un préstamo**
 ```
-ID del cliente: 1
+=== REGISTRO DE PRÉSTAMOS ===
+ID del cliente: 5
 ID del empleado que lo otorga: 1
-Monto a prestar: 1000000
-Interes mensual (%): 2
-Numero de cuotas (meses): 12
-[OK] Prestamo creado con ID 4
-  Monto prestado : $1.000.000,00
-  Total a pagar  : $1.240.000,00
-  Cuota mensual  : $103.333,33 (x12)
-  Fecha final    : 2027-12-16
+Monto a prestar: 500000
+Interes mensual (%): 2.5
+Plazo (meses): 6
+Préstamo registrado correctamente.
+ID: 4 - Cliente: 5 - Monto: 500000.0 - Interés: 2.5% - Plazo: 6 meses - Total: 575000.0
+  Cuota mensual: $95.833,33 (x6) | Fecha final: 2027-06-16
 ```
 
 **Registrar un abono**
 ```
 ID del prestamo: 4
-Saldo pendiente actual: $1.240.000,00 | Cuota: $103.333,33
-Valor del abono: 103333.33
+Saldo pendiente actual: $575.000,00 | Cuota: $95.833,33
+Valor del abono: 95833.33
 [OK] Pago #4 registrado.
-  Nuevo saldo: $1.136.666,67 | Estado: PENDIENTE
+  Nuevo saldo: $479.166,67 | Estado: Activo
 ```
 
 **Error controlado (abono mayor a la deuda)**
@@ -446,6 +466,54 @@ Valor del abono: 900000
 **Reporte de clientes morosos**
 ```
 [CLIENTE] ID: 2 | Maria Lopez | Doc: 1002002002 | maria.lopez@gmail.com | Tel: 3109876543
-   -> Deuda total: $490.000,00
+   -> Deuda total: $391.666,67
 Total morosos: 1
+```
+
+---
+
+## 🆕 Actividad 2: Gestión de préstamos e intereses
+
+En la segunda actividad se pidió agregar la gestión de préstamos con cálculo de intereses mensuales. Esta tabla muestra dónde está cada punto:
+
+| Requisito | Dónde está |
+|---|---|
+| **1. Clase `Prestamo`** con `id`, `clienteId`, `monto`, `interesMensual`, `plazoMeses` y `estado` (String: "Activo", "Pagado", "Mora") | [`model/Prestamo.java`](src/main/java/com/crediya/model/Prestamo.java) |
+| Constructores | `Prestamo(id, clienteId, monto, interesMensual, plazoMeses, estado)` y dos más (para crear desde el menú y para leer desde la BD) |
+| Getters y setters encapsulados | Todos los atributos son `private` con su getter y setter |
+| `calcularTotalAPagar()` | `total = monto + (monto * interesMensual/100 * plazoMeses)` (lo calcula `InteresSimple`) |
+| `toString()` sobrescrito | `ID: 1 - Cliente: 5 - Monto: 500000.0 - Interés: 2.5% - Plazo: 6 meses - Total: 575000.0` |
+| **2. Clase `GestorPrestamos`** con un `ArrayList<Prestamo>` | [`service/GestorPrestamos.java`](src/main/java/com/crediya/service/GestorPrestamos.java) |
+| `registrarPrestamo(Prestamo p)` valida monto y plazo > 0 | Si no, lanza [`DatoInvalidoException`](src/main/java/com/crediya/exception/DatoInvalidoException.java) (excepción personalizada) |
+| `listarPrestamos()` | Muestra en consola todos los préstamos con su total calculado |
+| **3. `guardarPrestamoEnBD(Prestamo p)`** | [`dao/PrestamoDAO.java`](src/main/java/com/crediya/dao/PrestamoDAO.java): hace el `INSERT` en la tabla `prestamos` de `crediya_db` usando `ConexionBD.getInstancia()` (Singleton) |
+| Script de la tabla | [`sql/crediya_db.sql`](sql/crediya_db.sql) con `interes_mensual` y `plazo_meses` |
+| **4. `buscarPorEstado(String estado)`** con Stream API y lambdas | `GestorPrestamos`: `prestamos.stream().filter(p -> p.getEstado() != null && p.getEstado().equalsIgnoreCase(estado)).toList()` |
+
+**Cómo se conecta con lo que ya existía:** `PrestamoService` carga los préstamos de MySQL en el `GestorPrestamos`. Al registrar uno nuevo, primero lo valida y lo agrega a la lista con `registrarPrestamo`, después lo guarda en MySQL con `guardarPrestamoEnBD` y por último actualiza `prestamos.txt`. Los pagos siguen funcionando igual y ahora actualizan el estado a `Activo`, `Mora` o `Pagado`.
+
+**Ejecución en el programa** (menú *Préstamos*):
+
+```
+=== REGISTRO DE PRÉSTAMOS ===
+Préstamo registrado correctamente.
+
+=== LISTADO DE PRÉSTAMOS ===
+ID: 1 - Cliente: 1 - Monto: 1000000.0 - Interés: 2.0% - Plazo: 12 meses - Total: 1240000.0
+ID: 2 - Cliente: 2 - Monto: 500000.0 - Interés: 3.0% - Plazo: 6 meses - Total: 590000.0
+ID: 3 - Cliente: 3 - Monto: 300000.0 - Interés: 2.0% - Plazo: 3 meses - Total: 318000.0
+ID: 4 - Cliente: 5 - Monto: 500000.0 - Interés: 2.5% - Plazo: 6 meses - Total: 575000.0
+
+=== PRÉSTAMOS EN ESTADO 'Activo' ===
+Préstamo ID 1 - Estado: Activo
+Préstamo ID 4 - Estado: Activo
+```
+
+**Validación con la excepción personalizada:**
+```
+Monto a prestar: -100
+[ERROR] El monto debe ser mayor que 0 (se escribio -100.0)
+
+Plazo (meses): 0
+[ERROR] El plazo debe ser mayor que 0 (se escribio 0)
 ```

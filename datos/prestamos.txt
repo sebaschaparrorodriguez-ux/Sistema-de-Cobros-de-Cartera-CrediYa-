@@ -1,5 +1,5 @@
-id;cliente_id;empleado_id;monto;interes;cuotas;fecha_inicio;estado;saldo_pendiente
-1;1;1;1000000.0;2.0;12;2026-12-16;PENDIENTE;1240000.0
-2;2;1;500000.0;3.0;6;2026-02-16;PENDIENTE;490000.0
-3;3;2;300000.0;2.0;3;2026-06-16;PAGADO;0.0
-4;4;4;2000000.0;1.5;10;2026-12-16;PENDIENTE;2070000.0
+id;cliente_id;empleado_id;monto;interes_mensual;plazo_meses;fecha_inicio;estado;saldo_pendiente
+1;1;1;1000000.0;2.0;12;2026-12-16;Activo;1240000.0
+2;2;1;500000.0;3.0;6;2026-02-16;Mora;391666.67
+3;3;2;300000.0;2.0;3;2026-06-16;Pagado;0.0
+4;5;1;500000.0;2.5;6;2026-12-16;Activo;479166.67

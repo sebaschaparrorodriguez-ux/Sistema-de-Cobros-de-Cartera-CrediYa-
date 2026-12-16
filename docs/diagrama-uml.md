@@ -39,26 +39,33 @@ classDiagram
         COBRADOR
         ADMINISTRADOR
     }
-    class EstadoPrestamo {
-        <<enumeration>>
-        PENDIENTE
-        PAGADO
-    }
     class Prestamo {
+        +String ACTIVO$
+        +String PAGADO$
+        +String MORA$
         -int id
         -int clienteId
-        -int empleadoId
         -double monto
-        -double interes
-        -int cuotas
+        -double interesMensual
+        -int plazoMeses
+        -String estado
+        -int empleadoId
         -LocalDate fechaInicio
-        -EstadoPrestamo estado
         -double saldoPendiente
-        +getMontoTotal() double
+        +calcularTotalAPagar() double
         +getValorCuota() double
         +estaVencido(LocalDate) boolean
         +estaEnMora(LocalDate) boolean
+        +toString() String
     }
+    class GestorPrestamos {
+        -List~Prestamo~ prestamos
+        +registrarPrestamo(Prestamo)
+        +listarPrestamos()
+        +buscarPorEstado(String) List~Prestamo~
+    }
+    class DatoInvalidoException
+    class CrediYaException
     class Pago {
         -int id
         -int prestamoId
@@ -67,8 +74,8 @@ classDiagram
     }
     class CalculoInteres {
         <<interface>>
-        +calcularMontoTotal(monto, interes, cuotas) double
-        +calcularCuota(monto, interes, cuotas) double
+        +calcularMontoTotal(monto, interesMensual, plazoMeses) double
+        +calcularCuota(monto, interesMensual, plazoMeses) double
     }
     class InteresSimple
 
@@ -81,10 +88,11 @@ classDiagram
     class EmpleadoDAO
     class ClienteDAO
     class PrestamoDAO {
-        +actualizarEstado(int, EstadoPrestamo)
+        +guardarPrestamoEnBD(Prestamo) int
+        +actualizarEstado(int, String)
     }
     class PagoDAO {
-        +registrarAbono(Pago, double, EstadoPrestamo) int
+        +registrarAbono(Pago, double, String) int
     }
     class ConexionBD {
         <<singleton>>
@@ -120,8 +128,10 @@ classDiagram
     Persona <|-- Empleado
     Persona <|-- Cliente
     Empleado --> Rol
-    Prestamo --> EstadoPrestamo
     Prestamo --> CalculoInteres
+    GestorPrestamos o-- Prestamo
+    GestorPrestamos ..> DatoInvalidoException
+    CrediYaException <|-- DatoInvalidoException
     CalculoInteres <|.. InteresSimple
     Cliente "1" -- "*" Prestamo
     Empleado "1" -- "*" Prestamo
@@ -139,6 +149,7 @@ classDiagram
     EmpleadoService --> Repositorio
     ClienteService --> Repositorio
     PrestamoService --> PrestamoDAO
+    PrestamoService --> GestorPrestamos
     PrestamoService --> ClienteService
     PrestamoService --> EmpleadoService
     PagoService --> PagoDAO
