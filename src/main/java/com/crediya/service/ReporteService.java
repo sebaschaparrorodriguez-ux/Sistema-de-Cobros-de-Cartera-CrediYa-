@@ -2,7 +2,6 @@ package com.crediya.service;
 
 import com.crediya.exception.CrediYaException;
 import com.crediya.model.Cliente;
-import com.crediya.model.EstadoPrestamo;
 import com.crediya.model.Prestamo;
 
 import java.time.LocalDate;
@@ -39,14 +38,24 @@ public class ReporteService {
                 .toList();
     }
 
-    // Prestamos activos = los que siguen PENDIENTES
+    // Prestamos activos = estado "Activo" (el cliente va al dia)
     public List<Prestamo> prestamosActivos() throws CrediYaException {
-        return filtrarPrestamos(p -> p.getEstado() == EstadoPrestamo.PENDIENTE);
+        return prestamoService.buscarPorEstado(Prestamo.ACTIVO);
     }
 
-    // Prestamos pagados
+    // Prestamos en mora = estado "Mora" (el cliente esta atrasado)
+    public List<Prestamo> prestamosEnMora() throws CrediYaException {
+        return prestamoService.buscarPorEstado(Prestamo.MORA);
+    }
+
+    // Prestamos pagados = estado "Pagado"
     public List<Prestamo> prestamosPagados() throws CrediYaException {
-        return filtrarPrestamos(p -> p.getEstado() == EstadoPrestamo.PAGADO);
+        return prestamoService.buscarPorEstado(Prestamo.PAGADO);
+    }
+
+    // Prestamos por cobrar = todos los que no estan pagados (Activo + Mora)
+    public List<Prestamo> prestamosPorCobrar() throws CrediYaException {
+        return filtrarPrestamos(p -> !p.estaPagado());
     }
 
     // Prestamos vencidos = ya paso la fecha final y no se han pagado
@@ -56,15 +65,11 @@ public class ReporteService {
     }
 
     /**
-     * Clientes morosos = clientes que tienen al menos un prestamo en mora
-     * (deben mas cuotas de las que han pagado).
+     * Clientes morosos = clientes que tienen al menos un prestamo en estado "Mora".
      */
     public List<Cliente> clientesMorosos() throws CrediYaException {
-        LocalDate hoy = LocalDate.now();
-
         // Sacamos los ids de los clientes con prestamos en mora (Set para no repetir)
-        Set<Integer> idsMorosos = prestamoService.listar().stream()
-                .filter(p -> p.estaEnMora(hoy))
+        Set<Integer> idsMorosos = prestamosEnMora().stream()
                 .map(Prestamo::getClienteId)
                 .collect(Collectors.toSet());
 
@@ -79,7 +84,7 @@ public class ReporteService {
      * Devuelve un Map: id del cliente -> lo que debe.
      */
     public Map<Integer, Double> deudaPorCliente() throws CrediYaException {
-        return prestamosActivos().stream()
+        return prestamosPorCobrar().stream()
                 .collect(Collectors.groupingBy(Prestamo::getClienteId,
                         Collectors.summingDouble(Prestamo::getSaldoPendiente)));
     }
@@ -94,7 +99,7 @@ public class ReporteService {
 
     // Total de plata que le deben a CrediYa (suma de todos los saldos pendientes)
     public double carteraPendiente() throws CrediYaException {
-        return prestamosActivos().stream()
+        return prestamosPorCobrar().stream()
                 .mapToDouble(Prestamo::getSaldoPendiente)
                 .sum();
     }
@@ -108,7 +113,7 @@ public class ReporteService {
 
     // Los N prestamos con mayor saldo pendiente
     public List<Prestamo> topDeudas(int cantidad) throws CrediYaException {
-        return prestamosActivos().stream()
+        return prestamosPorCobrar().stream()
                 .sorted(Comparator.comparingDouble(Prestamo::getSaldoPendiente).reversed())
                 .limit(cantidad)
                 .toList();

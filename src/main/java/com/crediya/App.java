@@ -9,6 +9,7 @@ import com.crediya.db.ConexionBD;
 import com.crediya.exception.CrediYaException;
 import com.crediya.service.ClienteService;
 import com.crediya.service.EmpleadoService;
+import com.crediya.service.GestorPrestamos;
 import com.crediya.service.PagoService;
 import com.crediya.service.PrestamoService;
 import com.crediya.service.ReporteService;
@@ -53,9 +54,21 @@ public class App {
         // 3. Creamos los servicios y les pasamos lo que necesitan (inyeccion por constructor)
         EmpleadoService empleadoService = new EmpleadoService(empleadoDAO, archivos);
         ClienteService clienteService = new ClienteService(clienteDAO, archivos);
-        PrestamoService prestamoService = new PrestamoService(prestamoDAO, clienteService, empleadoService, archivos);
+        GestorPrestamos gestorPrestamos = new GestorPrestamos(); // lista de prestamos en memoria
+        PrestamoService prestamoService = new PrestamoService(prestamoDAO, gestorPrestamos, clienteService,
+                empleadoService, archivos);
         PagoService pagoService = new PagoService(pagoDAO, prestamoService, archivos);
         ReporteService reporteService = new ReporteService(prestamoService, clienteService);
+
+        // Al iniciar revisamos que prestamos estan atrasados para ponerles estado "Mora"
+        try {
+            int cambios = prestamoService.actualizarEstadosMora();
+            if (cambios > 0) {
+                System.out.println("Se actualizo el estado (Activo/Mora) de " + cambios + " prestamo(s).");
+            }
+        } catch (CrediYaException e) {
+            System.out.println("[AVISO] No se pudieron actualizar los estados de mora: " + e.getMessage());
+        }
 
         // 4. Creamos los menus
         Consola consola = new Consola();

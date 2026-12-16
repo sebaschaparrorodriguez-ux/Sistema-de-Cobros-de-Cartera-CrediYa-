@@ -3,8 +3,7 @@ package com.crediya.service;
 import com.crediya.archivo.GestorArchivos;
 import com.crediya.dao.PagoDAO;
 import com.crediya.exception.CrediYaException;
-import com.crediya.exception.ValidacionException;
-import com.crediya.model.EstadoPrestamo;
+import com.crediya.exception.DatoInvalidoException;
 import com.crediya.model.Pago;
 import com.crediya.model.Prestamo;
 import com.crediya.util.Validador;
@@ -34,28 +33,37 @@ public class PagoService {
 
     /**
      * Registra un abono a un prestamo.
-     * - El prestamo debe existir y estar PENDIENTE.
+     * - El prestamo debe existir y no estar "Pagado" (se puede abonar si esta Activo o en Mora).
      * - El abono no puede ser mayor a lo que se debe.
-     * - Si con el abono el saldo queda en 0, el prestamo pasa a PAGADO.
+     * - Si con el abono el saldo queda en 0, el prestamo pasa a "Pagado".
+     * - Si todavia debe, queda "Mora" si sigue atrasado o "Activo" si ya se puso al dia.
      */
     public Pago registrarAbono(int prestamoId, double monto) throws CrediYaException {
         Prestamo prestamo = prestamoService.buscar(prestamoId);
 
         // Validaciones
-        if (prestamo.getEstado() == EstadoPrestamo.PAGADO) {
-            throw new ValidacionException("El prestamo #" + prestamoId + " ya esta pagado");
+        if (prestamo.estaPagado()) {
+            throw new DatoInvalidoException("El prestamo #" + prestamoId + " ya esta pagado");
         }
         Validador.positivo(monto, "monto del abono");
         if (monto > prestamo.getSaldoPendiente()) {
-            throw new ValidacionException("El abono ($" + String.format("%,.2f", monto)
+            throw new DatoInvalidoException("El abono ($" + String.format("%,.2f", monto)
                     + ") es mayor al saldo pendiente ($" + String.format("%,.2f", prestamo.getSaldoPendiente()) + ")");
         }
 
         // Calculamos el nuevo saldo
         double nuevoSaldo = Prestamo.redondear(prestamo.getSaldoPendiente() - monto);
 
-        // Si ya no debe nada, el prestamo queda pagado
-        EstadoPrestamo nuevoEstado = nuevoSaldo <= 0 ? EstadoPrestamo.PAGADO : EstadoPrestamo.PENDIENTE;
+        // Calculamos el nuevo estado con el saldo que va a quedar
+        prestamo.setSaldoPendiente(nuevoSaldo);
+        String nuevoEstado;
+        if (nuevoSaldo <= 0) {
+            nuevoEstado = Prestamo.PAGADO;       // ya no debe nada
+        } else if (prestamo.estaEnMora(LocalDate.now())) {
+            nuevoEstado = Prestamo.MORA;         // sigue atrasado
+        } else {
+            nuevoEstado = Prestamo.ACTIVO;       // esta al dia
+        }
 
         // Guardamos el pago y actualizamos el prestamo en una sola transaccion
         Pago pago = new Pago(prestamoId, LocalDate.now(), monto);

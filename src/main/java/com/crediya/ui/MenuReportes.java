@@ -3,6 +3,7 @@ package com.crediya.ui;
 import com.crediya.archivo.GestorArchivos;
 import com.crediya.exception.CrediYaException;
 import com.crediya.model.Cliente;
+import com.crediya.model.Prestamo;
 import com.crediya.service.ClienteService;
 import com.crediya.service.EmpleadoService;
 import com.crediya.service.PagoService;
@@ -46,10 +47,11 @@ public class MenuReportes extends MenuBase {
     @Override
     protected String[] getOpciones() {
         return new String[]{
-                "Prestamos activos (pendientes)",
+                "Prestamos activos (al dia)",
                 "Prestamos vencidos",
                 "Clientes morosos",
                 "Prestamos pagados",
+                "Prestamos en mora",
                 "Resumen general de cartera",
                 "Prestamos otorgados por empleado",
                 "Top 3 prestamos con mayor deuda",
@@ -61,16 +63,27 @@ public class MenuReportes extends MenuBase {
     @Override
     protected void ejecutarOpcion(int opcion) throws CrediYaException {
         switch (opcion) {
-            case 1 -> imprimirLista(reporteService.prestamosActivos(), "No hay prestamos activos.");
-            case 2 -> imprimirLista(reporteService.prestamosVencidos(), "No hay prestamos vencidos.");
+            case 1 -> imprimirPrestamos(reporteService.prestamosActivos(), "No hay prestamos activos.");
+            case 2 -> imprimirPrestamos(reporteService.prestamosVencidos(), "No hay prestamos vencidos.");
             case 3 -> clientesMorosos();
-            case 4 -> imprimirLista(reporteService.prestamosPagados(), "No hay prestamos pagados.");
-            case 5 -> resumen();
-            case 6 -> prestamosPorEmpleado();
-            case 7 -> imprimirLista(reporteService.topDeudas(3), "No hay prestamos activos.");
-            case 8 -> exportarTodo();
-            case 9 -> verArchivo();
+            case 4 -> imprimirPrestamos(reporteService.prestamosPagados(), "No hay prestamos pagados.");
+            case 5 -> imprimirPrestamos(reporteService.prestamosEnMora(), "No hay prestamos en mora.");
+            case 6 -> resumen();
+            case 7 -> prestamosPorEmpleado();
+            case 8 -> imprimirPrestamos(reporteService.topDeudas(3), "No hay prestamos por cobrar.");
+            case 9 -> exportarTodo();
+            case 10 -> verArchivo();
         }
+    }
+
+    // Imprime prestamos con todos sus datos (saldo, estado, etc.)
+    private void imprimirPrestamos(List<Prestamo> prestamos, String mensajeVacio) {
+        if (prestamos.isEmpty()) {
+            System.out.println(mensajeVacio);
+            return;
+        }
+        prestamos.forEach(p -> System.out.println(p.toStringDetallado()));
+        System.out.println("Total: " + prestamos.size());
     }
 
     // Muestra los clientes morosos con lo que deben en total
@@ -93,6 +106,7 @@ public class MenuReportes extends MenuBase {
         System.out.printf("Total prestado          : $%,.2f%n", reporteService.totalPrestado());
         System.out.printf("Cartera pendiente       : $%,.2f%n", reporteService.carteraPendiente());
         System.out.println("Prestamos activos       : " + reporteService.prestamosActivos().size());
+        System.out.println("Prestamos en mora       : " + reporteService.prestamosEnMora().size());
         System.out.println("Prestamos pagados       : " + reporteService.prestamosPagados().size());
         System.out.println("Prestamos vencidos      : " + reporteService.prestamosVencidos().size());
         System.out.println("Clientes morosos        : " + reporteService.clientesMorosos().size());
