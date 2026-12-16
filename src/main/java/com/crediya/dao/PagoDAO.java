@@ -2,7 +2,6 @@ package com.crediya.dao;
 
 import com.crediya.db.ConexionBD;
 import com.crediya.exception.CrediYaException;
-import com.crediya.model.EstadoPrestamo;
 import com.crediya.model.Pago;
 
 import java.sql.Connection;
@@ -40,7 +39,7 @@ public class PagoDAO implements Repositorio<Pago> {
      * Si algo falla en el paso 2, se deshace el paso 1 (rollback),
      * asi nunca queda un pago guardado con el saldo sin actualizar.
      */
-    public int registrarAbono(Pago pago, double nuevoSaldo, EstadoPrestamo nuevoEstado) throws CrediYaException {
+    public int registrarAbono(Pago pago, double nuevoSaldo, String nuevoEstado) throws CrediYaException {
         String sqlPrestamo = "UPDATE prestamos SET saldo_pendiente = ?, estado = ? WHERE id = ?";
 
         try (Connection con = ConexionBD.getInstancia().getConexion()) {
@@ -50,7 +49,7 @@ public class PagoDAO implements Repositorio<Pago> {
 
                 try (PreparedStatement ps = con.prepareStatement(sqlPrestamo)) {
                     ps.setDouble(1, nuevoSaldo);
-                    ps.setString(2, nuevoEstado.name());
+                    ps.setString(2, nuevoEstado);
                     ps.setInt(3, pago.getPrestamoId());
                     ps.executeUpdate();
                 }

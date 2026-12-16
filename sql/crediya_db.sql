@@ -6,7 +6,9 @@
 --   2. El documento de clientes y empleados es UNIQUE para que
 --      no se registre dos veces la misma persona.
 --   3. Los campos obligatorios quedan como NOT NULL.
---   4. El estado del prestamo por defecto es PENDIENTE.
+--   4. El estado del prestamo por defecto es 'Activo'.
+--   5. (Actividad 2) interes -> interes_mensual y cuotas -> plazo_meses,
+--      y el estado ahora puede ser 'Activo', 'Pagado' o 'Mora'.
 -- =====================================================
 
 DROP DATABASE IF EXISTS crediya_db;
@@ -32,17 +34,20 @@ CREATE TABLE clientes (
   telefono VARCHAR(20) NOT NULL
 );
 
--- Tabla de prestamos
--- interes = porcentaje de interes MENSUAL (ej: 2.50 = 2.5% cada mes)
+-- Tabla de prestamos (actualizada con el script base de la actividad 2)
+-- interes_mensual = porcentaje de interes MENSUAL (ej: 2.50 = 2.5% cada mes)
+-- plazo_meses     = numero de meses para pagar
+-- estado          = 'Activo', 'Pagado' o 'Mora'
+-- Se dejan empleado_id, fecha_inicio y saldo_pendiente porque los usa el modulo de pagos
 CREATE TABLE prestamos (
   id INT AUTO_INCREMENT PRIMARY KEY,
   cliente_id INT NOT NULL,
   empleado_id INT NOT NULL,
-  monto DECIMAL(12,2) NOT NULL,
-  interes DECIMAL(5,2) NOT NULL,
-  cuotas INT NOT NULL,
+  monto DECIMAL(10,2) NOT NULL,
+  interes_mensual DECIMAL(5,2) NOT NULL,
+  plazo_meses INT NOT NULL,
   fecha_inicio DATE NOT NULL,
-  estado VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE',
+  estado VARCHAR(20) NOT NULL DEFAULT 'Activo',
   saldo_pendiente DECIMAL(12,2) NOT NULL,
   FOREIGN KEY (cliente_id) REFERENCES clientes(id),
   FOREIGN KEY (empleado_id) REFERENCES empleados(id)
@@ -70,14 +75,14 @@ INSERT INTO clientes (nombre, documento, correo, telefono) VALUES
 ('Maria Lopez', '1002002002', 'maria.lopez@gmail.com', '3109876543'),
 ('Jorge Diaz', '1003003003', 'jorge.diaz@gmail.com', '3205554433');
 
--- Prestamo 1: al dia (empezo hace poco)
--- Prestamo 2: viejo y sin pagos, queda vencido y el cliente moroso
--- Prestamo 3: ya pagado
--- total = monto + (monto * interes/100 * cuotas)
-INSERT INTO prestamos (cliente_id, empleado_id, monto, interes, cuotas, fecha_inicio, estado, saldo_pendiente) VALUES
-(1, 1, 1000000, 2.00, 12, CURDATE(), 'PENDIENTE', 1240000),
-(2, 1, 500000, 3.00, 6, DATE_SUB(CURDATE(), INTERVAL 10 MONTH), 'PENDIENTE', 490000),
-(3, 2, 300000, 2.00, 3, DATE_SUB(CURDATE(), INTERVAL 6 MONTH), 'PAGADO', 0);
+-- Prestamo 1: al dia (empezo hoy) -> Activo
+-- Prestamo 2: viejo y casi sin pagos -> Mora (y vencido)
+-- Prestamo 3: ya pagado -> Pagado
+-- total = monto + (monto * interes_mensual/100 * plazo_meses)
+INSERT INTO prestamos (cliente_id, empleado_id, monto, interes_mensual, plazo_meses, fecha_inicio, estado, saldo_pendiente) VALUES
+(1, 1, 1000000, 2.00, 12, CURDATE(), 'Activo', 1240000),
+(2, 1, 500000, 3.00, 6, DATE_SUB(CURDATE(), INTERVAL 10 MONTH), 'Mora', 490000),
+(3, 2, 300000, 2.00, 3, DATE_SUB(CURDATE(), INTERVAL 6 MONTH), 'Pagado', 0);
 
 INSERT INTO pagos (prestamo_id, fecha_pago, monto) VALUES
 (2, DATE_SUB(CURDATE(), INTERVAL 9 MONTH), 100000),
